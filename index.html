@@ -38,13 +38,14 @@
 html,body{height:100%}
 body{background:var(--ink);color:var(--bone);font-family:var(--body);font-size:15px;line-height:1.45;
   -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
-  background-image:radial-gradient(ellipse at 50% -10%, #2a1f2e 0%, transparent 60%);background-attachment:fixed}
+  background-image:radial-gradient(ellipse at 50% -10%, #2a1f2e 0%, transparent 60%);background-attachment:fixed;
+  font-variant-numeric:lining-nums}
 .wrap{max-width:520px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:14px 28px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,summary:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance;letter-spacing:.01em}
 .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
-.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-variant-numeric:lining-nums tabular-nums}
 .muted{color:var(--dim)}
 .row{display:flex;gap:10px;align-items:center}
 .spacer{flex:1}
