@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0c12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mnemonica">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>*,*::before,*::after{box-sizing:border-box}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<title>Mnemonica Trainer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow column, a felt-dark table with ivory cards laid on it; drill screen is prompt on top, pad at thumb height. */
+:root{
+  color-scheme: dark;
+  --ink:#0f0c12;        /* table */
+  --felt:#1a1520;       /* raised panel */
+  --felt-2:#231c2a;     /* pressed / hover */
+  --line:#352b3c;       /* hairlines */
+  --bone:#ece4d5;       /* text */
+  --dim:#a3969f;        /* secondary text */
+  --brass:#c9a35b;      /* accent, foil */
+  --ivory:#f4eee2;      /* card face */
+  --pip-red:#b3262f;
+  --pip-black:#17131b;
+  --good:#6cbf8c; --warn:#d8a443; --bad:#d4584f;
+  --display:"Cormorant Garamond", "Didot", "Bodoni 72", Baskerville, Georgia, serif;
+  --body:"IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+html,body{height:100%}
+body{background:var(--ink);color:var(--bone);font-family:var(--body);font-size:15px;line-height:1.45;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
+  background-image:radial-gradient(ellipse at 50% -10%, #2a1f2e 0%, transparent 60%);background-attachment:fixed}
+.wrap{max-width:520px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:14px 28px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance;letter-spacing:.01em}
+.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--dim)}
+.row{display:flex;gap:10px;align-items:center}
+.spacer{flex:1}
+
+/* ---------- home ---------- */
+.hero{display:flex;align-items:flex-end;gap:14px;padding:10px 0 18px;border-bottom:1px solid var(--line)}
+.hero h1{font-size:44px;line-height:.95;font-weight:700}
+.hero h1 small{display:block;font-size:15px;font-family:var(--body);font-weight:400;color:var(--dim);letter-spacing:.02em;margin-top:6px}
+.fan{position:relative;width:74px;height:62px;flex:none}
+.fan .mini{position:absolute;bottom:0;left:22px;transform-origin:50% 110%}
+.headline-stats{display:flex;gap:18px;padding:14px 0 4px;font-size:13px;color:var(--dim)}
+.headline-stats b{display:block;font-family:var(--mono);font-weight:500;font-size:18px;color:var(--bone)}
+.group{margin-top:22px;display:flex;flex-direction:column;gap:8px}
+.mode{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:13px 14px;background:var(--felt);border:1px solid var(--line);border-radius:12px}
+.mode:active{background:var(--felt-2)}
+.mode .glyph{width:38px;height:38px;flex:none;border-radius:9px;border:1px solid var(--line);display:grid;place-items:center;font-family:var(--display);font-size:20px;font-weight:700;color:var(--brass)}
+.mode .txt{flex:1;min-width:0}
+.mode .name{font-weight:600}
+.mode .desc{font-size:13px;color:var(--dim)}
+.mode .score{font-family:var(--mono);font-size:12px;color:var(--dim);text-align:right;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 11px;border-radius:999px;border:1px solid var(--line);font-size:13px;background:var(--felt)}
+.chip[aria-pressed="true"]{border-color:var(--brass);color:var(--brass);background:#2a2216}
+.setblock{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+details.settings{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+details.settings summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-weight:600}
+details.settings summary::-webkit-details-marker{display:none}
+details.settings summary::after{content:"+";margin-left:auto;color:var(--dim);font-family:var(--mono)}
+details.settings[open] summary::after{content:"–"}
+.toggle{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.toggle .t{flex:1}
+.toggle .t small{display:block;color:var(--dim);font-size:12px}
+.switch{width:46px;height:28px;border-radius:999px;background:var(--felt-2);border:1px solid var(--line);position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--dim);transition:transform .15s}
+.switch[aria-checked="true"]{background:#3a2e1a;border-color:var(--brass)}
+.switch[aria-checked="true"]::after{transform:translateX(18px);background:var(--brass)}
+.switch:disabled{opacity:.4}
+.btn{padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--felt);font-weight:600}
+.btn.primary{background:var(--brass);color:#1a130a;border-color:var(--brass)}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.foot{margin-top:24px;display:flex;gap:10px;flex-wrap:wrap}
+
+/* ---------- cards ---------- */
+.card{--w:118px;width:var(--w);aspect-ratio:5/7;max-width:100%;border-radius:calc(var(--w)*.08);background:var(--ivory);
+  box-shadow:0 10px 28px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.08);position:relative;color:var(--pip-black);
+  font-family:var(--display);font-weight:700;display:grid;place-items:center;flex:none}
+.card.red{color:var(--pip-red)}
+.card .corner{position:absolute;top:6%;left:9%;line-height:.85;text-align:center;font-size:calc(var(--w)*.2)}
+.card .corner i{display:block;font-style:normal;font-size:.8em}
+.card .corner.b{top:auto;left:auto;bottom:6%;right:9%;transform:rotate(180deg)}
+.card .big{font-size:calc(var(--w)*.5);line-height:1}
+.card.back{background:repeating-linear-gradient(45deg,#3a1d27 0 6px,#2c1520 6px 12px);box-shadow:0 10px 28px rgba(0,0,0,.55),inset 0 0 0 4px var(--ivory)}
+.card.ghost{background:transparent;border:1.5px dashed var(--line);box-shadow:none;color:var(--dim)}
+.mini{--w:34px}
+.inline-card{font-family:var(--display);font-weight:700;font-size:1.15em;white-space:nowrap}
+.inline-card.red{color:#e2636b}
+
+/* ---------- drill ---------- */
+.topbar{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.topbar .back{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);font-size:18px}
+.topbar .title{font-family:var(--display);font-size:22px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .count{font-family:var(--mono);font-size:13px;color:var(--dim);text-align:right}
+.stage{min-height:232px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px 0 8px;text-align:center}
+.ask{font-size:15px;color:var(--dim)}
+.ask b{color:var(--bone);font-weight:600}
+.bignum{font-family:var(--display);font-size:104px;line-height:.9;font-weight:700;color:var(--bone)}
+.pair{display:flex;align-items:center;gap:14px;justify-content:center}
+.pair .arrow{font-family:var(--mono);color:var(--dim)}
+.timerline{display:flex;align-items:center;justify-content:center;gap:14px;min-height:30px}
+.timer{font-family:var(--mono);font-size:15px;color:var(--dim);min-width:54px}
+.timer.slow{color:var(--warn)}
+.feedback{min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;font-size:16px;padding:4px 0}
+.feedback.good{color:var(--good)}
+.feedback.bad{color:var(--bad)}
+.feedback .next{margin-left:6px;padding:9px 14px;border-radius:9px;border:1px solid var(--line);color:var(--bone);background:var(--felt);font-size:14px}
+.answer-echo{font-family:var(--display);font-size:24px;font-weight:700;min-height:32px;letter-spacing:.04em}
+
+.pad{display:grid;gap:7px}
+.pad.ranks{grid-template-columns:repeat(7,1fr)}
+.pad.suits{grid-template-columns:repeat(4,1fr);margin-top:7px}
+.pad.nums{grid-template-columns:repeat(3,1fr);max-width:330px;margin:0 auto}
+.key{height:52px;border-radius:10px;background:var(--felt);border:1px solid var(--line);font-family:var(--display);font-size:24px;font-weight:700;display:grid;place-items:center}
+.key:active,.key.hit{background:var(--felt-2)}
+.key.sel{border-color:var(--brass);color:var(--brass);background:#2a2216}
+.key.suit{height:58px;font-size:34px}
+.key.suit.redsuit{color:#e2636b}
+.key.suit.sel{color:var(--brass)}
+.key.small{font-family:var(--body);font-size:16px;font-weight:600}
+.key.ok{background:var(--brass);color:#1a130a;border-color:var(--brass)}
+.ranks .key{font-size:22px}
+.posgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.posgrid .key{height:40px;font-family:var(--mono);font-size:14px;font-weight:500}
+.posgrid .key.right{border-color:var(--good);color:var(--good);background:#16261d}
+.posgrid .key.wrong{border-color:var(--bad);color:var(--bad);background:#2b1517}
+.posgrid .key.missed{border:2px dashed var(--good);color:var(--good)}
+.seqrow{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;min-height:52px;max-width:100%}
+.seqrow .slot{width:34px;height:46px;border-radius:5px;border:1px dashed var(--line);display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:17px;color:var(--dim)}
+.seqrow .slot.done{background:var(--ivory);border:0;color:var(--pip-black)}
+.seqrow .slot.done.red{color:var(--pip-red)}
+.seqrow .slot.miss{outline:2px solid var(--bad);outline-offset:1px}
+.mic{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--dim)}
+.mic[aria-pressed="true"]{border-color:var(--bad);color:var(--bad)}
+.mic .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.mic[aria-pressed="true"] .dot{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.heard{font-size:12px;color:var(--dim);min-height:16px;text-align:center}
+
+/* ---------- summary / progress ---------- */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.tile{background:var(--felt);border:1px solid var(--line);border-radius:12px;padding:12px}
+.tile b{display:block;font-family:var(--mono);font-size:22px;font-weight:500}
+.tile span{font-size:12px;color:var(--dim)}
+.list{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.list .li{display:flex;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.list .li .r{margin-left:auto;font-family:var(--mono);color:var(--dim);white-space:nowrap}
+.mapgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:10px}
+.mapgrid .cell{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px 8px;border-radius:7px;border:1px solid var(--line);background:var(--felt);font-size:13px}
+.mapgrid .cell .p{font-family:var(--mono);color:var(--dim);font-size:12px}
+.mapgrid .cell .c{font-family:var(--display);font-weight:700;font-size:17px}
+.mapgrid .cell .c.red{color:#e2636b}
+.mapgrid .cell.sel{outline:2px solid var(--brass)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-top:10px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.detail{min-height:44px;margin-top:10px;font-size:14px;color:var(--dim)}
+.section{margin-top:24px}
+.section h2{font-size:24px;margin-bottom:6px}
+.err{background:#2b1517;border:1px solid var(--bad);color:var(--bad);padding:12px;border-radius:10px;margin:12px 0}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:380px){.bignum{font-size:88px}.key{height:48px}.ranks .key{font-size:19px}.posgrid .key{height:36px;font-size:13px}}
+</style>
+
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+(() => {
+"use strict";
+/* ===== The Mnemonica stack (Juan Tamariz), positions 1–52, top to bottom face down.
+   Checked against electricks.info and magneticmemorymethod.com (identical). ===== */
+const STACK = "4C 2H 7D 3C 4H 6D AS 5H 9S 2S QH 3D QC 8H 6S 5S 9H KC 2D JH 3S 8S 6H 10C 5D KD 2C 3H 8D 5C KS JD 8C 10S KH JC 7S 10H AD 4S 7H 4D AC 9C JS QD 7C QS 10D 6C AH 9D".split(" ");
+const RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+const SUITS = ["C","H","S","D"];
+const SYM = {C:"♣",H:"♥",S:"♠",D:"♦"};
+const SUITNAME = {C:"clubs",H:"hearts",S:"spades",D:"diamonds"};
+const RANKNAME = {A:"ace",J:"jack",Q:"queen",K:"king"};
+const RANKPLURAL = {A:"aces",2:"twos",3:"threes",4:"fours",5:"fives",6:"sixes",7:"sevens",8:"eights",9:"nines",10:"tens",J:"jacks",Q:"queens",K:"kings"};
+const POS = {}; STACK.forEach((c,i)=>{POS[c]=i+1;});
+const rankOf = c => c.slice(0,-1);
+const suitOf = c => c.slice(-1);
+const isRed = c => suitOf(c)==="H"||suitOf(c)==="D";
+const cardAt = p => STACK[(((p-1)%52)+52)%52];
+const stackOK = (() => {
+  const all = new Set(); RANKS.forEach(r=>SUITS.forEach(s=>all.add(r+s)));
+  return STACK.length===52 && new Set(STACK).size===52 && STACK.every(c=>all.has(c));
+})();
+
+/* ===== storage ===== */
+const KEY = "mnemonica-trainer-v1";
+const DEFAULTS = {len:20, target:3, range:"all", speak:false, voice:false};
+let DB = {recs:{}, totals:{}, days:[], settings:{...DEFAULTS}};
+try { const raw = localStorage.getItem(KEY); if(raw){ const d = JSON.parse(raw); DB = {...DB, ...d, settings:{...DEFAULTS, ...(d.settings||{})}}; } } catch(e){}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){} }
+const S = () => DB.settings;
+
+/* ===== helpers ===== */
+const $ = (sel, el=document) => el.querySelector(sel);
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+function h(html){ const t=document.createElement("template"); t.innerHTML=html.trim(); return t.content.firstElementChild; }
+const rnd = n => Math.floor(Math.random()*n);
+function cardName(c){ const r=rankOf(c); return (RANKNAME[r]||r)+" of "+SUITNAME[suitOf(c)]; }
+function inl(c){ return `<span class="inline-card${isRed(c)?" red":""}">${rankOf(c)}${SYM[suitOf(c)]}</span>`; }
+function cardEl(c, w){
+  const red = isRed(c) ? " red" : "";
+  return `<div class="card${red}" style="--w:${w||118}px" role="img" aria-label="${cardName(c)}">
+    <div class="corner">${rankOf(c)}<i>${SYM[suitOf(c)]}</i></div>
+    <div class="big">${rankOf(c)}${SYM[suitOf(c)]}</div>
+    <div class="corner b">${rankOf(c)}<i>${SYM[suitOf(c)]}</i></div></div>`;
+}
+function fmt(ms){ return (ms/1000).toFixed(1)+"s"; }
+function today(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function streak(){
+  const set = new Set(DB.days); let n=0; const d=new Date();
+  if(!set.has(today())) d.setDate(d.getDate()-1);
+  for(;;){ const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); if(set.has(k)){n++; d.setDate(d.getDate()-1);} else break; }
+  return n;
+}
+function rangeBounds(){
+  const r = S().range;
+  if(r==="all") return [1,52];
+  const [a,b] = r.split("-").map(Number); return [a,b];
+}
+
+/* ===== records & spaced repetition =====
+   Each item (mode:position) has a strength 0–5. Fast and right: +1. Right but slow: capped at 3. Wrong: back to 0.
+   Weak items are drawn far more often, and a miss comes back three questions later. */
+function rec(key, ok, ms){
+  const r = DB.recs[key] || (DB.recs[key] = {n:0,c:0,t:0,s:0});
+  const target = S().target*1000;
+  r.n++; if(ok) r.c++;
+  r.t = r.n===1 ? ms : Math.round(r.t*0.6 + ms*0.4);
+  if(!ok) r.s = 0;
+  else if(ms <= target) r.s = Math.min(5, r.s+1);
+  else r.s = Math.min(r.s, 3);
+}
+function total(mode, ok, ms){
+  const t = DB.totals[mode] || (DB.totals[mode] = {n:0,c:0,ms:0});
+  t.n++; if(ok) t.c++; t.ms += ms;
+  const d = today(); if(!DB.days.includes(d)){ DB.days.push(d); if(DB.days.length>400) DB.days.shift(); }
+}
+function weight(key){
+  const r = DB.recs[key];
+  if(!r) return 6;
+  let w = Math.pow(2, 5-r.s) * 0.5;
+  if(r.t > S().target*1000) w += 2;
+  return w;
+}
+function pickWeighted(items, wfn){
+  let tot=0; const ws = items.map(x=>{ const w=wfn(x); tot+=w; return w; });
+  let x = Math.random()*tot;
+  for(let i=0;i<items.length;i++){ x -= ws[i]; if(x<=0) return items[i]; }
+  return items[items.length-1];
+}
+
+/* ===== session ===== */
+let sess = null;     // {mode, qn, ok, times[], misses[], due[], last}
+let q = null;        // current question
+let tStart = 0, timerId = 0, locked = false, advanceId = 0;
+
+const MODES = {
+  n2c:{name:"Number → Card", glyph:"#", desc:"See a position, name the card.", group:"Recall"},
+  c2n:{name:"Card → Number", glyph:"♠", desc:"See a card, name its position.", group:"Recall"},
+  mix:{name:"Mixed recall", glyph:"⇄", desc:"Both directions, shuffled together.", group:"Recall"},
+  val:{name:"Four of a kind", glyph:"4", desc:"Find all four cards of a value.", group:"Groups"},
+  suit:{name:"Suit order", glyph:"♦", desc:"Run one suit in stack order.", group:"Groups"},
+  next:{name:"Next & previous", glyph:"±", desc:"Name the card after or before.", group:"At the table"},
+  cut:{name:"Cut & glimpse", glyph:"⌁", desc:"Read the bottom card, work the cut.", group:"At the table"},
+  dist:{name:"Distance", glyph:"↕", desc:"Cards between two cards.", group:"At the table"}
+};
+
+function startSession(mode){
+  sess = {mode, qn:0, ok:0, times:[], misses:[], due:[], last:null, results:[]};
+  stopListening();
+  nextQuestion();
+}
+function dueFor(kmode, lo, hi){
+  const i = sess.due.findIndex(d => d.kmode===kmode && d.at<=sess.qn && d.pos>=lo && d.pos<=hi && d.pos!==sess.last);
+  return i>=0 ? sess.due.splice(i,1)[0].pos : null;
+}
+function pickPos(kmode, lo, hi){
+  const due = dueFor(kmode, lo, hi); if(due) return due;
+  const items=[]; for(let p=lo;p<=hi;p++) if(p!==sess.last || lo===hi) items.push(p);
+  return pickWeighted(items, p => weight(kmode+":"+p));
+}
+
+/* ----- question builders. Each returns {kind, prompt, speak, check, show, keys, kmode, pos} ----- */
+function qN2C(lo,hi){
+  const p = pickPos("n2c",lo,hi), c = cardAt(p);
+  return {kind:"card", kmode:"n2c", pos:p, ask:"Which card is at", prompt:`<div class="ask">Which card is at position</div><div class="bignum mono-display">${p}</div>`,
+    speak:String(p), answer:c, check:a=>a===c, show:inl(c), label:`${p} → ${rankOf(c)}${SYM[suitOf(c)]}`};
+}
+function qC2N(lo,hi){
+  const p = pickPos("c2n",lo,hi), c = cardAt(p);
+  return {kind:"num", max:52, kmode:"c2n", pos:p, prompt:`<div class="ask">Where is this card?</div>${cardEl(c,126)}`,
+    speak:cardName(c), answer:p, check:a=>a===p, show:`<b class="mono">${p}</b>`, label:`${rankOf(c)}${SYM[suitOf(c)]} → ${p}`};
+}
+function qNext(lo,hi){
+  const after = Math.random()<0.5, km = after?"next":"prev";
+  const p = pickPos(km,lo,hi), c = cardAt(p), ans = cardAt(after?p+1:p-1);
+  return {kind:"card", kmode:km, pos:p, prompt:`<div class="ask">Which card comes <b>${after?"after":"before"}</b></div>
+    <div class="pair">${after?"":`<div class="card ghost" style="--w:84px"><div class="big" style="font-size:40px">?</div></div>`}${cardEl(c,106)}${after?`<div class="card ghost" style="--w:84px"><div class="big" style="font-size:40px">?</div></div>`:""}</div>`,
+    speak:(after?"After ":"Before ")+cardName(c), answer:ans, check:a=>a===ans, show:inl(ans),
+    label:`${after?"after":"before"} ${rankOf(c)}${SYM[suitOf(c)]} → ${rankOf(ans)}${SYM[suitOf(ans)]}`};
+}
+function qCut(){
+  // Cut at p: cards 1..p go to the bottom. Bottom card is p, top card is p+1.
+  const p = pickPos("cut",1,51), bottom = cardAt(p), type = rnd(3);
+  const head = `<div class="ask">After a cut you glimpse the bottom card</div>${cardEl(bottom,106)}`;
+  if(type===0){
+    const top = cardAt(p+1);
+    return {kind:"card", kmode:"cut", pos:p, prompt:head+`<div class="ask"><b>What is the top card?</b></div>`, speak:"Bottom card "+cardName(bottom)+". Top card?",
+      answer:top, check:a=>a===top, show:inl(top), label:`bottom ${rankOf(bottom)}${SYM[suitOf(bottom)]} → top ${rankOf(top)}${SYM[suitOf(top)]}`};
+  }
+  if(type===1){
+    return {kind:"num", max:51, kmode:"cut", pos:p, prompt:head+`<div class="ask"><b>How many cards were cut?</b></div>`, speak:"Bottom card "+cardName(bottom)+". How many cut?",
+      answer:p, check:a=>a===p, show:`<b class="mono">${p}</b> cards`, label:`bottom ${rankOf(bottom)}${SYM[suitOf(bottom)]} → ${p} cut`};
+  }
+  let y; do { y = cardAt(1+rnd(52)); } while(y===bottom);
+  const now = ((POS[y]-p-1+52)%52)+1;
+  return {kind:"num", max:52, kmode:"cut", pos:p, prompt:head+`<div class="ask"><b>Where is ${inl(y)} now, from the top?</b></div>`,
+    speak:"Bottom card "+cardName(bottom)+". Where is the "+cardName(y)+" now?",
+    answer:now, check:a=>a===now, show:`<b class="mono">${now}</b> from the top`,
+    label:`bottom ${rankOf(bottom)}${SYM[suitOf(bottom)]}, ${rankOf(y)}${SYM[suitOf(y)]} → ${now}`};
+}
+function qDist(){
+  let a = 1+rnd(52), b; do { b = 1+rnd(52); } while(Math.abs(a-b)<2);
+  const ca = cardAt(a), cb = cardAt(b), ans = Math.abs(a-b)-1;
+  return {kind:"num", max:50, kmode:"dist", pos:a, prompt:`<div class="ask">How many cards lie <b>between</b></div>
+    <div class="pair">${cardEl(ca,92)}<span class="arrow">and</span>${cardEl(cb,92)}</div>`,
+    speak:"Cards between "+cardName(ca)+" and "+cardName(cb),
+    answer:ans, check:x=>x===ans, show:`<b class="mono">${ans}</b> <span class="muted">(${a} and ${b})</span>`,
+    label:`${rankOf(ca)}${SYM[suitOf(ca)]}…${rankOf(cb)}${SYM[suitOf(cb)]} → ${ans}`};
+}
+function qVal(){
+  const r = pickWeighted(RANKS.filter(x=>x!==sess.last), x => SUITS.reduce((s,su)=>s+weight("val:"+POS[x+su]),0));
+  const posns = SUITS.map(su=>POS[r+su]).sort((a,b)=>a-b);
+  return {kind:"grid", kmode:"val", pos:r, need:4, posns, prompt:`<div class="ask">Find all four</div><div class="bignum" style="font-size:84px">${r}</div><div class="ask">Tap their four positions.</div>`,
+    speak:"Where are the "+RANKPLURAL[r]+"?", show:posns.map(p=>`<b class="mono">${p}</b> ${inl(cardAt(p))}`).join("&ensp;"), label:`${RANKPLURAL[r]} → ${posns.join(", ")}`};
+}
+function qSuit(){
+  const su = pickWeighted(SUITS.filter(x=>x!==sess.last), x => RANKS.reduce((s,r)=>s+weight("suit:"+POS[r+x]),0));
+  const seq = STACK.filter(c=>suitOf(c)===su);
+  return {kind:"seq", kmode:"suit", pos:su, seq, idx:0, miss:0, prompt:`<div class="ask">Run the <b>${SUITNAME[su]}</b> in stack order</div>
+    <div class="bignum" style="font-size:72px;color:${isRed("A"+su)?"#e2636b":"var(--bone)"}">${SYM[su]}</div>`,
+    speak:"Run the "+SUITNAME[su]+" in order", show:seq.map(c=>inl(c)).join(" "), label:`${SUITNAME[su]} in order`};
+}
+
+function build(){
+  const [lo,hi] = rangeBounds(), m = sess.mode;
+  if(m==="n2c") return qN2C(lo,hi);
+  if(m==="c2n") return qC2N(lo,hi);
+  if(m==="mix") return Math.random()<0.5 ? qN2C(lo,hi) : qC2N(lo,hi);
+  if(m==="next") return qNext(lo,hi);
+  if(m==="cut") return qCut();
+  if(m==="dist") return qDist();
+  if(m==="val") return qVal();
+  if(m==="suit") return qSuit();
+}
+
+function nextQuestion(){
+  clearTimeout(advanceId);
+  if(S().len && sess.qn >= S().len){ return showSummary(); }
+  q = build(); sess.last = q.pos; sess.qn++; locked = false;
+  renderDrill();
+  tStart = performance.now();
+  clearInterval(timerId);
+  timerId = setInterval(tick, 100); tick();
+  if(S().speak) say(q.speak);
+  if(listening) listenSoon();
+}
+function tick(){
+  const el = $("#timer"); if(!el) return;
+  const ms = performance.now()-tStart;
+  el.textContent = fmt(ms);
+  el.classList.toggle("slow", ms > S().target*1000);
+}
+function elapsed(){ return Math.round(performance.now()-tStart); }
+
+/* ----- answering ----- */
+function submit(ans){
+  if(locked) return; locked = true;
+  clearInterval(timerId);
+  const ms = elapsed(); const ok = q.check(ans);
+  rec(q.kmode+":"+q.pos, ok, ms); total(q.kmode, ok, ms);
+  finish(ok, ms);
+}
+function finish(ok, ms){
+  sess.times.push(ms); if(ok) sess.ok++;
+  sess.results.push({ok, ms, label:q.label});
+  if(!ok){
+    sess.misses.push(q.label);
+    if(["n2c","c2n","next","prev","cut"].includes(q.kmode)) sess.due.push({kmode:q.kmode, pos:q.pos, at:sess.qn+3});
+  }
+  save();
+  const t = $("#timer"); if(t) t.textContent = fmt(ms);
+  const fb = $("#fb");
+  updateCount();
+  if(ok){
+    fb.className = "feedback good";
+    fb.innerHTML = `Right&ensp;<span class="mono">${fmt(ms)}</span>`;
+    advanceId = setTimeout(nextQuestion, ms > S().target*1000 ? 900 : 550);
+  } else {
+    fb.className = "feedback bad";
+    fb.innerHTML = `<span>It's ${q.show}</span><button class="next" id="nextbtn">Next</button>`;
+    $("#nextbtn").onclick = nextQuestion;
+    if(listening) advanceId = setTimeout(nextQuestion, 3200);
+  }
+}
+function updateCount(){
+  const el = $("#count"); if(!el) return;
+  const of = S().len ? ` / ${S().len}` : "";
+  el.innerHTML = `${sess.qn}${of}<br><span style="color:var(--good)">✓ ${sess.ok}</span>`;
+}
+
+/* ----- drill screen ----- */
+function renderDrill(){
+  const app = $("#app"); const M = MODES[sess.mode];
+  const voiceOK = !!SR && S().voice && (q.kind==="card"||q.kind==="num");
+  app.innerHTML = `
+    <div class="topbar">
+      <button class="back" id="endbtn" aria-label="End session">←</button>
+      <div class="title">${M.name}</div>
+      <div class="count" id="count"></div>
+    </div>
+    <div class="stage" id="stage">${q.prompt}</div>
+    <div class="timerline"><span class="timer" id="timer">0.0s</span>${voiceOK?`<button class="mic" id="mic" aria-pressed="${listening}"><span class="dot"></span>${listening?"Listening":"Answer by voice"}</button>`:""}</div>
+    <div class="heard" id="heard"></div>
+    <div class="feedback" id="fb"><span class="answer-echo" id="echo"></span></div>
+    <div id="pad"></div>`;
+  updateCount();
+  $("#endbtn").onclick = () => { stopListening(); clearInterval(timerId); clearTimeout(advanceId); sess.qn ? showSummary(true) : renderHome(); };
+  if(voiceOK) $("#mic").onclick = () => { listening ? stopListening() : startListening(); };
+  const pad = $("#pad");
+  if(q.kind==="card") pad.append(cardPad());
+  else if(q.kind==="num") pad.append(numPad(q.max));
+  else if(q.kind==="grid") pad.append(posGrid());
+  else if(q.kind==="seq"){ $("#stage").append(h(`<div class="seqrow" id="seqrow">${q.seq.map(()=>`<div class="slot"></div>`).join("")}</div>`)); pad.append(seqPad()); }
+}
+
+let pick = {r:null, s:null};
+function cardPad(){
+  pick = {r:null, s:null};
+  const box = h(`<div></div>`);
+  const ranks = h(`<div class="pad ranks"></div>`);
+  RANKS.forEach(r => { const b=h(`<button class="key" data-r="${r}">${r}</button>`); b.onclick=()=>choose("r",r); ranks.append(b); });
+  const back = h(`<button class="key small" data-clear>Clear</button>`); back.onclick=()=>{pick={r:null,s:null}; paint();}; ranks.append(back);
+  const suits = h(`<div class="pad suits"></div>`);
+  SUITS.forEach(s => { const b=h(`<button class="key suit${s==="H"||s==="D"?" redsuit":""}" data-s="${s}" aria-label="${SUITNAME[s]}">${SYM[s]}</button>`); b.onclick=()=>choose("s",s); suits.append(b); });
+  box.append(ranks, suits);
+  function paint(){
+    box.querySelectorAll("[data-r]").forEach(b=>b.classList.toggle("sel", b.dataset.r===pick.r));
+    box.querySelectorAll("[data-s]").forEach(b=>b.classList.toggle("sel", b.dataset.s===pick.s));
+    const e=$("#echo"); if(e) e.textContent = (pick.r||"")+(pick.s?SYM[pick.s]:"");
+  }
+  function choose(k,v){ if(locked) return; pick[k]=v; paint(); if(pick.r&&pick.s) submit(pick.r+pick.s); }
+  box._choose = choose;
+  return box;
+}
+let numBuf = "";
+function numPad(max){
+  numBuf = "";
+  const box = h(`<div class="pad nums"></div>`);
+  const echo = () => { const e=$("#echo"); if(e) e.textContent = numBuf; };
+  const press = d => {
+    if(locked) return;
+    if(d==="del"){ numBuf = numBuf.slice(0,-1); echo(); return; }
+    if(d==="ok"){ if(numBuf!=="") submit(+numBuf); return; }
+    if(numBuf.length>=2) return;
+    if(numBuf==="0") numBuf="";
+    numBuf += d; echo();
+    const v = +numBuf;
+    if(numBuf==="0" || v*10 > max) submit(v);   // no larger answer can start with these digits
+  };
+  ["1","2","3","4","5","6","7","8","9","del","0","ok"].forEach(d => {
+    const b = h(`<button class="key${d==="ok"?" ok small":d==="del"?" small":""}" data-d="${d}">${d==="del"?"⌫":d==="ok"?"Enter":d}</button>`);
+    b.onclick = () => press(d); box.append(b);
+  });
+  box._press = press;
+  return box;
+}
+function posGrid(){
+  const box = h(`<div class="posgrid"></div>`); const chosen = new Set();
+  for(let p=1;p<=52;p++){
+    const b = h(`<button class="key" data-p="${p}">${p}</button>`);
+    b.onclick = () => {
+      if(locked) return;
+      chosen.has(p) ? chosen.delete(p) : chosen.add(p);
+      b.classList.toggle("sel", chosen.has(p));
+      if(chosen.size===q.need) gradeGrid(chosen, box);
+    };
+    box.append(b);
+  }
+  return box;
+}
+function gradeGrid(chosen, box){
+  locked = true; clearInterval(timerId);
+  const ms = elapsed(); let hits = 0;
+  q.posns.forEach(p => { const hit = chosen.has(p); if(hit) hits++; rec("val:"+p, hit, ms); });
+  box.querySelectorAll("[data-p]").forEach(b => {
+    const p = +b.dataset.p; b.classList.remove("sel");
+    if(q.posns.includes(p)) b.classList.add(chosen.has(p)?"right":"missed");
+    else if(chosen.has(p)) b.classList.add("wrong");
+  });
+  const ok = hits===4; total("val", ok, ms);
+  if(!ok) q.label += ` (you had ${hits}/4)`;
+  finish(ok, ms);
+}
+function seqPad(){
+  const box = h(`<div class="pad ranks"></div>`);
+  RANKS.forEach(r => { const b=h(`<button class="key" data-r="${r}">${r}</button>`); b.onclick=()=>seqTap(r,b); box.append(b); });
+  return box;
+}
+let seqT0 = 0;
+function seqTap(r, btn){
+  if(locked) return;
+  const want = q.seq[q.idx], now = performance.now();
+  const ms = Math.round(now - (q.idx===0 ? tStart : seqT0)); seqT0 = now;
+  const ok = rankOf(want)===r;
+  rec("suit:"+POS[want], ok, ms);
+  if(!ok) q.miss++;
+  const slot = $("#seqrow").children[q.idx];
+  slot.className = "slot done"+(isRed(want)?" red":"")+(ok?"":" miss");
+  slot.textContent = rankOf(want);
+  btn.classList.add("hit"); setTimeout(()=>btn.classList.remove("hit"),120);
+  q.idx++;
+  if(q.idx>=13){
+    locked = true; clearInterval(timerId);
+    const tot = elapsed(), good = q.miss===0;
+    total("suit", good, tot);
+    if(!good) q.label += ` (${13-q.miss}/13)`;
+    if(good) finish(true, tot);
+    else { q.show = `${13-q.miss} of 13. Order: `+q.show; finish(false, tot); }
+  }
+}
+
+/* ===== keyboard (desktop) ===== */
+document.addEventListener("keydown", e => {
+  if(!q || !$("#pad") || locked) { if(e.key==="Enter" && $("#nextbtn")) nextQuestion(); return; }
+  const k = e.key.toUpperCase();
+  const pad = $("#pad").firstElementChild;
+  if(q.kind==="num" && pad._press){
+    if(/^[0-9]$/.test(k)) pad._press(k); else if(k==="BACKSPACE") pad._press("del"); else if(k==="ENTER") pad._press("ok");
+  } else if(q.kind==="card" && pad._choose){
+    const map = {A:"A",J:"J",Q:"Q",K:"K",T:"10",0:"10"}; const suit = {C:"C",H:"H",S:"S",D:"D"};
+    if(suit[k]) pad._choose("s", suit[k]); else if(map[k]) pad._choose("r", map[k]); else if(/^[2-9]$/.test(k)) pad._choose("r", k);
+  }
+});
+
+/* ===== speech: read prompts aloud, answer by voice ===== */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function say(text){ try{ if(!window.speechSynthesis) return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.rate=1.05; speechSynthesis.speak(u);}catch(e){} }
+const NUMW = {zero:0,oh:0,one:1,won:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,ate:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fourty:40,fifty:50};
+function parseNumber(t){
+  t = t.toLowerCase().replace(/-/g," ");
+  const d = t.match(/\d+/); if(d) return +d[0];
+  let v = null;
+  for(const w of t.split(/[^a-z]+/)){
+    if(!(w in NUMW)) continue; const n = NUMW[w];
+    if(v!==null && v>=20 && v%10===0 && n<10) v += n; else v = n;
+  }
+  return v;
+}
+function parseCard(t){
+  t = t.toLowerCase();
+  let s = null;
+  if(/club/.test(t)) s="C"; else if(/heart|hart/.test(t)) s="H"; else if(/spade/.test(t)) s="S"; else if(/diamond/.test(t)) s="D";
+  let r = null;
+  if(/\bace|\baces\b|\bone\b|\b1\b/.test(t)) r="A";
+  else if(/\bjack/.test(t)) r="J"; else if(/\bqueen/.test(t)) r="Q"; else if(/\bking/.test(t)) r="K";
+  else { const n = parseNumber(t.split(/\bof\b|club|heart|spade|diamond/)[0]); if(n>=2 && n<=10) r=String(n); }
+  return r && s ? r+s : null;
+}
+let recog = null, listening = false;
+function startListening(){
+  if(!SR) return;
+  listening = true; const m=$("#mic"); if(m){ m.setAttribute("aria-pressed","true"); m.lastChild.textContent="Listening"; }
+  listenSoon();
+}
+function stopListening(){
+  listening = false; try{ recog && recog.abort(); }catch(e){} recog = null;
+  const m=$("#mic"); if(m){ m.setAttribute("aria-pressed","false"); m.lastChild.textContent="Answer by voice"; }
+}
+function listenSoon(){
+  if(!listening || !q || locked || !(q.kind==="card"||q.kind==="num")) return;
+  try{ recog && recog.abort(); }catch(e){}
+  const r = new SR(); recog = r;
+  r.lang = "en-US"; r.interimResults = false; r.maxAlternatives = 3; r.continuous = false;
+  r.onresult = ev => {
+    const alts = Array.from(ev.results[0]).map(a=>a.transcript);
+    let ans = null;
+    for(const a of alts){ ans = q.kind==="card" ? parseCard(a) : parseNumber(a); if(ans!==null && ans!==undefined) break; }
+    const hd = $("#heard"); if(hd) hd.textContent = `Heard “${alts[0]}”`;
+    if(ans!==null && ans!==undefined && !locked) submit(ans);
+  };
+  r.onerror = ev => {
+    if(ev.error==="not-allowed" || ev.error==="service-not-allowed"){ stopListening(); const hd=$("#heard"); if(hd) hd.textContent="Microphone isn't available here. Tap to answer."; }
+  };
+  r.onend = () => { if(recog===r && listening && !locked) setTimeout(listenSoon, 150); };
+  try{ r.start(); }catch(e){}
+}
+
+/* ===== summary ===== */
+function showSummary(early){
+  stopListening(); clearInterval(timerId); clearTimeout(advanceId);
+  const n = sess.results.length, ok = sess.ok;
+  const avg = n ? sess.times.reduce((a,b)=>a+b,0)/n : 0;
+  const slow = [...sess.results].filter(r=>r.ok).sort((a,b)=>b.ms-a.ms).slice(0,3);
+  const app = $("#app");
+  app.innerHTML = `
+    <div class="topbar"><button class="back" id="home" aria-label="Back to modes">←</button><div class="title">${MODES[sess.mode].name}</div></div>
+    <div class="section" style="margin-top:14px"><div class="eyebrow">${early?"Session ended":"Session complete"}</div><h2 style="font-size:34px">${n? Math.round(ok/n*100):0}% right</h2></div>
+    <div class="tiles">
+      <div class="tile"><b>${ok}/${n}</b><span>correct</span></div>
+      <div class="tile"><b>${fmt(avg)}</b><span>average</span></div>
+      <div class="tile"><b>${streak()}</b><span>day streak</span></div>
+    </div>
+    ${sess.misses.length?`<div class="section"><div class="eyebrow">Missed</div><div class="list">${sess.misses.map(m=>`<div class="li">${esc(m).replace(/([AJQK2-9]|10)([♣♥♠♦])/g,(x,r,s)=>`<span class="inline-card${s==="♥"||s==="♦"?" red":""}">${r}${s}</span>`)}</div>`).join("")}</div></div>`:""}
+    ${slow.length?`<div class="section"><div class="eyebrow">Slowest right answers</div><div class="list">${slow.map(r=>`<div class="li">${esc(r.label).replace(/([AJQK2-9]|10)([♣♥♠♦])/g,(x,rk,s)=>`<span class="inline-card${s==="♥"||s==="♦"?" red":""}">${rk}${s}</span>`)}<span class="r">${fmt(r.ms)}</span></div>`).join("")}</div></div>`:""}
+    <div class="foot"><button class="btn primary" id="again">Go again</button><button class="btn" id="map">See weak spots</button></div>`;
+  $("#home").onclick = renderHome;
+  $("#again").onclick = () => sess.only ? drillWeakest() : startSession(sess.mode);
+  $("#map").onclick = renderProgress;
+  q = null;
+}
+
+/* ===== home ===== */
+function modeScore(m){
+  const keys = m==="mix" ? ["n2c","c2n"] : m==="next" ? ["next","prev"] : [m];
+  let n=0,c=0,ms=0; keys.forEach(k=>{ const t=DB.totals[k]; if(t){n+=t.n;c+=t.c;ms+=t.ms;} });
+  return n ? `${Math.round(c/n*100)}%<br>${fmt(ms/n)}` : "new";
+}
+function renderHome(){
+  stopListening(); clearInterval(timerId); clearTimeout(advanceId); q = null;
+  let n=0,c=0; Object.values(DB.totals).forEach(t=>{n+=t.n;c+=t.c;});
+  const groups = {}; Object.entries(MODES).forEach(([k,m])=>{(groups[m.group]=groups[m.group]||[]).push([k,m]);});
+  const s = S();
+  const chip = (name,val,label) => `<button class="chip" data-set="${name}" data-val="${val}" aria-pressed="${String(s[name])===String(val)}">${label}</button>`;
+  const app = $("#app");
+  app.innerHTML = `
+    ${stackOK?"":`<div class="err">The stack list failed its self-check. Don't trust this build.</div>`}
+    <div class="hero">
+      <div class="fan" aria-hidden="true">
+        <div class="mini" style="transform:rotate(-16deg)">${cardEl("4C",34)}</div>
+        <div class="mini" style="transform:rotate(0deg)">${cardEl("2H",34)}</div>
+        <div class="mini" style="transform:rotate(16deg)">${cardEl("7D",34)}</div>
+      </div>
+      <h1>Mnemonica<small>Tamariz stack trainer</small></h1>
+    </div>
+    <div class="headline-stats">
+      <div><b>${n}</b>answers</div>
+      <div><b>${n?Math.round(c/n*100)+"%":"–"}</b>right</div>
+      <div><b>${streak()}</b>day streak</div>
+    </div>
+    ${Object.entries(groups).map(([g,list])=>`<div class="group"><div class="eyebrow">${g}</div>${list.map(([k,m])=>`
+      <button class="mode" data-mode="${k}"><span class="glyph">${m.glyph}</span><span class="txt"><span class="name">${m.name}</span><br><span class="desc">${m.desc}</span></span><span class="score">${modeScore(k)}</span></button>`).join("")}</div>`).join("")}
+    <div class="setblock"><div class="eyebrow">Positions to drill (recall and next/previous)</div>
+      <div class="chips">${chip("range","all","All 52")}${chip("range","1-13","1–13")}${chip("range","14-26","14–26")}${chip("range","27-39","27–39")}${chip("range","40-52","40–52")}</div></div>
+    <div class="setblock"><div class="eyebrow">Questions per session</div>
+      <div class="chips">${chip("len",10,"10")}${chip("len",20,"20")}${chip("len",52,"52")}${chip("len",0,"No limit")}</div></div>
+    <details class="settings" id="settings"><summary>Settings</summary>
+      <div class="setblock"><div class="eyebrow">Target answer time</div>
+        <div class="chips">${chip("target",2,"2 seconds")}${chip("target",3,"3 seconds")}${chip("target",5,"5 seconds")}</div>
+        <div class="muted" style="font-size:12px">Answers slower than this count as shaky and come back more often.</div></div>
+      <div class="toggle" style="margin-top:10px"><div class="t">Read questions aloud<small>Uses your phone's voice. Turn the ringer on.</small></div><button class="switch" role="switch" data-tog="speak" aria-checked="${s.speak}" aria-label="Read questions aloud"></button></div>
+      <div class="toggle"><div class="t">Answer by voice<small>${SR?"Say “four of clubs” or “twenty three”. Tap the mic in a drill to start.":"Not available in this browser. Open the installed app in Safari to try it."}</small></div><button class="switch" role="switch" data-tog="voice" aria-checked="${s.voice && !!SR}" aria-label="Answer by voice" ${SR?"":"disabled"}></button></div>
+    </details>
+    <div class="foot"><button class="btn" id="prog">Weak spots and stats</button></div>`;
+  app.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => startSession(b.dataset.mode));
+  app.querySelectorAll("[data-set]").forEach(b => b.onclick = () => {
+    const k=b.dataset.set, raw=b.dataset.val; s[k] = (k==="range") ? raw : +raw; save();
+    app.querySelectorAll(`[data-set="${k}"]`).forEach(x=>x.setAttribute("aria-pressed", String(x===b)));
+  });
+  app.querySelectorAll("[data-tog]").forEach(b => b.onclick = () => {
+    const k=b.dataset.tog; s[k] = !s[k]; save(); b.setAttribute("aria-checked", String(s[k]));
+    if(k==="speak" && s[k]) say("Voice on");
+  });
+  try{ if(sessionStorage.getItem("mt-settings-open")==="1") $("#settings").open = true; }catch(e){}
+  $("#settings").addEventListener("toggle", e => { try{ sessionStorage.setItem("mt-settings-open", e.target.open?"1":"0"); }catch(x){} });
+  $("#prog").onclick = renderProgress;
+}
+
+/* ===== progress: weak-spot map ===== */
+const MAPKEYS = ["n2c","c2n","next","prev","val","suit"];
+function posScore(p){
+  let n=0,c=0,tw=0,t=0;
+  MAPKEYS.forEach(k => { const r = DB.recs[k+":"+p]; if(r){ n+=r.n; c+=r.c; t += r.t*r.n; tw += r.n; } });
+  if(!n) return null;
+  const acc = c/n, avg = t/tw, target = S().target*1000;
+  const speed = Math.max(0, Math.min(1, (2*target - avg)/target));
+  return {n, acc, avg, score: acc*0.65 + speed*0.35*acc};
+}
+function scoreColor(s){
+  if(s===null) return "var(--felt)";
+  const hue = Math.round(s*130);          // 0 red → 130 green
+  return `hsl(${hue} 45% ${18+s*6}%)`;
+}
+let reveal = false;
+function renderProgress(){
+  stopListening(); clearInterval(timerId); clearTimeout(advanceId); q = null;
+  const app = $("#app");
+  const rows = Object.entries(MODES).map(([k,m])=>`<div class="li">${m.name}<span class="r">${modeScore(k).replace("<br>"," · ")}</span></div>`).join("");
+  app.innerHTML = `
+    <div class="topbar"><button class="back" id="home" aria-label="Back to modes">←</button><div class="title">Weak spots</div>
+      <button class="chip" id="reveal" aria-pressed="${reveal}">${reveal?"Hide cards":"Show cards"}</button></div>
+    <div class="muted" style="margin-top:12px;font-size:13px">Each cell is a stack position, colored by how right and how fast you are on it across recall, next and previous, and group drills. Tap one for details.</div>
+    <div class="mapgrid" id="mapgrid"></div>
+    <div class="legend"><span><i style="background:${scoreColor(0)}"></i>shaky</span><span><i style="background:${scoreColor(.5)}"></i>getting there</span><span><i style="background:${scoreColor(1)}"></i>solid</span><span><i style="background:var(--felt);border:1px solid var(--line)"></i>not drilled</span></div>
+    <div class="detail" id="detail"></div>
+    <div class="row" style="margin-top:4px"><button class="btn" id="drillweak">Drill my weakest 13</button></div>
+    <div class="section"><h2>By drill</h2><div class="list">${rows}</div></div>
+    <div class="section"><h2>Practice days</h2><div class="muted">${DB.days.length} days total. Current streak: ${streak()}.</div></div>
+    <div class="section" id="resetbox"><button class="btn danger" id="reset">Reset all stats</button></div>`;
+  const grid = $("#mapgrid");
+  // 4 columns = the four quarters of the deck, read down each column.
+  for(let row=0; row<13; row++) for(let col=0; col<4; col++){
+    const p = col*13 + row + 1, c = cardAt(p), sc = posScore(p);
+    const cell = h(`<button class="cell" data-p="${p}" style="background:${scoreColor(sc?sc.score:null)}"><span class="p">${p}</span><span class="c${isRed(c)?" red":""}">${reveal? rankOf(c)+SYM[suitOf(c)] : (sc?"":"·")}</span></button>`);
+    cell.onclick = () => {
+      grid.querySelectorAll(".cell").forEach(x=>x.classList.remove("sel")); cell.classList.add("sel");
+      $("#detail").innerHTML = sc ? `<b class="mono">${p}</b> ${inl(c)}: ${Math.round(sc.acc*100)}% right over ${sc.n} answers, about ${fmt(sc.avg)} each.` : `<b class="mono">${p}</b> ${inl(c)}: not drilled yet.`;
+    };
+    grid.append(cell);
+  }
+  $("#home").onclick = renderHome;
+  $("#reveal").onclick = () => { reveal = !reveal; renderProgress(); };
+  $("#drillweak").onclick = drillWeakest;
+  $("#reset").onclick = () => {
+    $("#resetbox").innerHTML = `<div class="muted" style="margin-bottom:8px">This clears every answer and streak on this device.</div><div class="row"><button class="btn danger" id="reset2">Yes, reset</button><button class="btn" id="cancel">Keep my stats</button></div>`;
+    $("#reset2").onclick = () => { DB.recs={}; DB.totals={}; DB.days=[]; save(); renderProgress(); };
+    $("#cancel").onclick = renderProgress;
+  };
+}
+function drillWeakest(){
+  // Mixed recall over the 13 lowest-scoring positions (undrilled count as weakest).
+  const scored = []; for(let p=1;p<=52;p++){ const s=posScore(p); scored.push([p, s? s.score : -1 + Math.random()*0.01]); }
+  scored.sort((a,b)=>a[1]-b[1]);
+  const weak = scored.slice(0,13).map(x=>x[0]);
+  sess = {mode:"mix", qn:0, ok:0, times:[], misses:[], due:[], last:null, results:[], only:weak};
+  nextQuestion();
+}
+// Weak-13 sessions draw only from their list.
+const _pickPos = pickPos;
+pickPos = function(kmode, lo, hi){
+  if(!sess || !sess.only) return _pickPos(kmode, lo, hi);
+  const due = sess.due.findIndex(d=>d.kmode===kmode && d.at<=sess.qn && d.pos!==sess.last);
+  if(due>=0) return sess.due.splice(due,1)[0].pos;
+  return pickWeighted(sess.only.filter(p=>p!==sess.last), p=>weight(kmode+":"+p));
+};
+
+/* ===== boot ===== */
+if(document.querySelector('link[rel="manifest"]') && "serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+window.__mt = {STACK, POS, parseCard, parseNumber, cardAt, get q(){ return q; }, get sess(){ return sess; }};
+renderHome();
+})();
+</script>
+
+</body>
+</html>
