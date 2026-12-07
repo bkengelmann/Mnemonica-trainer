@@ -176,10 +176,151 @@ details.settings[open] summary::after{content:"–"}
 .err{background:#2b1517;border:1px solid var(--bad);color:var(--bad);padding:12px;border-radius:10px;margin:12px 0}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:380px){.bignum{font-size:88px}.key{height:48px}.ranks .key{font-size:19px}.posgrid .key{height:36px;font-size:13px}}
+/* ---------- opener: the deck spreads into a fan and squares back up ---------- */
+#opener{position:fixed;inset:0;z-index:100;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#opener.out{opacity:0;transition:opacity 420ms ease;pointer-events:none}
+#opener.skip{opacity:0;transition:opacity 220ms ease;pointer-events:none}
+#opener .deck{position:relative;width:4.7rem;height:6.6rem;margin-top:5.5rem}
+#opener .card{position:absolute;inset:0;border-radius:7px;background:var(--ivory);border:1px solid #d6c9b1;box-shadow:0 1px 3px rgba(0,0,0,.55);
+  transform-origin:50% 108%;color:var(--pip-black);font-style:normal}
+#opener .card.red{color:var(--pip-red)}
+#opener .card b{position:absolute;left:5px;top:4px;font:700 1rem/0.95 var(--figures);text-align:center}
+#opener .card b small{display:block;font-size:.95rem;line-height:1}
+#opener .card span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.1rem;line-height:1}
+#opener .word{margin:0;font:600 2.6rem/1 var(--display);letter-spacing:.03em;color:var(--brass);opacity:0;transform:translateY(6px)}
+#opener .hint{margin:0;font:500 14px/1.2 var(--body);letter-spacing:.05em;color:var(--dim);transition:opacity 300ms ease}
+#opener.play .hint{opacity:0}
+#opener.play .word{animation:mn-word 520ms 1420ms ease-out forwards}
+@keyframes mn-word{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){#opener{display:none!important}}
 </style>
 
 </head>
 <body>
+<div id="opener" aria-hidden="true">
+  <div class="deck" id="opDeck"></div>
+  <p class="word">Mnemonica</p>
+  <p class="hint">Tap to spread the deck</p>
+</div>
+<script>
+// Opener: a tap starts it (iPhones only play sound after a tap), about 2 s, a second tap skips.
+// Skipped for reduced motion and when the page reloads itself. Sound is made on the fly, follows the silent switch.
+(function () {
+  var o = document.getElementById('opener'); if (!o) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var nav = null; try { nav = performance.getEntriesByType('navigation')[0]; } catch (e) {}
+  if (reduce || (nav && nav.type === 'reload')) { o.remove(); return; }
+  // Shared sound pieces, built from noise and tones, no recordings.
+  var NOISE = null;
+  function noise(c) {
+    if (NOISE && NOISE.sampleRate === c.sampleRate) return NOISE;
+    var b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return (NOISE = b);
+  }
+  function env(c, t, peak, att, dur) {
+    var g = c.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + att);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + att + dur); return g;
+  }
+  function hiss(c, out, t, o) { // o: dur, f, q, type, peak, att, f2
+    var s = c.createBufferSource(); s.buffer = noise(c);
+    var f = c.createBiquadFilter(); f.type = o.type || 'bandpass'; f.frequency.setValueAtTime(o.f, t); f.Q.value = o.q || 1;
+    if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + (o.att || 0.002) + o.dur);
+    var g = env(c, t, o.peak, o.att || 0.002, o.dur);
+    s.connect(f); f.connect(g); g.connect(out);
+    s.start(t, Math.random() * 0.4, (o.att || 0.002) + o.dur + 0.05);
+  }
+  function tone(c, out, t, o) { // o: f, f2, dur, peak, att, type
+    var s = c.createOscillator(); s.type = o.type || 'sine'; s.frequency.setValueAtTime(o.f, t);
+    if (o.f2) s.frequency.exponentialRampToValueAtTime(o.f2, t + (o.att || 0.003) + o.dur);
+    var g = env(c, t, o.peak, o.att || 0.003, o.dur);
+    s.connect(g); g.connect(out); s.start(t); s.stop(t + (o.att || 0.003) + o.dur + 0.05);
+  }
+  var LENGTH = 2100;
+  // The first thirteen cards of the stack, so the fan reads like the real thing.
+  var FAN = ['4C', '2H', '7D', '3C', '4H', '6D', 'AS', '5H', '9S', '2S', 'QH', '3D', 'QC'];
+  var PIP = { C: '♣', H: '♥', S: '♠', D: '♦' };
+  var deck = document.getElementById('opDeck');
+  if (deck) FAN.forEach(function (c, i) {
+    var s = c.slice(-1), r = c.slice(0, -1), el = document.createElement('i');
+    el.className = 'card' + (s === 'H' || s === 'D' ? ' red' : '');
+    el.innerHTML = '<b>' + r + '<small>' + PIP[s] + '</small></b><span>' + PIP[s] + '</span>';
+    el.style.transform = 'translateY(' + (-(i * 0.35)).toFixed(2) + 'px)';
+    deck.appendChild(el);
+  });
+  function PLAY() {
+    var a = [], cards = deck ? deck.children : [], n = cards.length;
+    if (!deck || !deck.animate) return a;
+    for (var i = 0; i < n; i++) {
+      var lift = 'translateY(' + (-(i * 0.35)).toFixed(2) + 'px)', ang = ((i - (n - 1) / 2) * 8.4).toFixed(1);
+      a.push(cards[i].animate([
+        { transform: lift + ' rotate(0deg)', easing: 'cubic-bezier(.2,.7,.25,1)' },
+        { transform: lift + ' rotate(' + ang + 'deg)', offset: 0.33 },
+        { transform: lift + ' rotate(' + ang + 'deg)', offset: 0.47, easing: 'cubic-bezier(.55,0,.35,1)' },
+        { transform: lift + ' rotate(0deg)', offset: 0.67 },
+        { transform: lift + ' rotate(0deg)' }
+      ], { duration: 1900, delay: 100 + i * 10, fill: 'forwards' }));
+    }
+    a.push(deck.animate([
+      { transform: 'none' }, { transform: 'none', offset: 0.7 }, { transform: 'translateY(-7px)', offset: 0.755, easing: 'ease-in' },
+      { transform: 'none', offset: 0.79 }, { transform: 'translateY(-2px)', offset: 0.825, easing: 'ease-in' }, { transform: 'none', offset: 0.86 }, { transform: 'none' }
+    ], { duration: 1900, fill: 'forwards' }));
+    return a;
+  }
+  function flick(c, out, t, loud) {
+    hiss(c, out, t, { dur: 0.01 + Math.random() * 0.012, f: 2300 + Math.random() * 2400, q: 1.4, peak: (0.14 + Math.random() * 0.12) * loud, att: 0.001 });
+  }
+  function SOUND(c, out, t) {
+    // The spread: a quick zip of card edges over a soft slide.
+    hiss(c, out, t + 0.1, { dur: 0.55, f: 3600, q: 0.5, peak: 0.03, att: 0.1 });
+    for (var i = 0; i < 24; i++) flick(c, out, t + 0.12 + i * 0.024 + Math.random() * 0.006, 1);
+    // Squaring up: a tight riffle as the cards close.
+    for (var j = 0; j < 34; j++) flick(c, out, t + 0.98 + j * 0.011 + Math.random() * 0.004, 1.35);
+    hiss(c, out, t + 0.98, { dur: 0.36, f: 2800, q: 0.6, peak: 0.04, att: 0.05 });
+    // Two taps on the table.
+    tone(c, out, t + 1.5, { f: 150, f2: 95, dur: 0.06, peak: 0.34, att: 0.002 });
+    hiss(c, out, t + 1.5, { dur: 0.035, f: 900, type: 'lowpass', q: 0.7, peak: 0.25 });
+    tone(c, out, t + 1.63, { f: 140, f2: 95, dur: 0.05, peak: 0.16, att: 0.002 });
+    hiss(c, out, t + 1.63, { dur: 0.03, f: 900, type: 'lowpass', q: 0.7, peak: 0.12 });
+  }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+  var ctx = null, out = null, playing = false, gone = false, anims = [];
+  function startAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      ctx = new AC(); if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      out = ctx.createGain(); out.gain.value = 0.85;
+      var comp = ctx.createDynamicsCompressor(); out.connect(comp); comp.connect(ctx.destination);
+      SOUND(ctx, out, ctx.currentTime + 0.03);
+    } catch (e) { ctx = null; }
+  }
+  function end(fast) {
+    if (gone) return; gone = true;
+    try { if (out) out.gain.setTargetAtTime(0, ctx.currentTime, fast ? 0.03 : 0.12); } catch (e) {}
+    o.classList.add(fast ? 'skip' : 'out');
+    setTimeout(function () {
+      anims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+      o.remove(); document.removeEventListener('keydown', key);
+      if (ctx && ctx.close) setTimeout(function () { try { ctx.close(); } catch (e) {} }, 500);
+    }, fast ? 260 : 460);
+  }
+  function tap(e) {
+    if (e && e.cancelable) e.preventDefault();
+    if (gone) return;
+    if (playing) return end(true);
+    playing = true; o.classList.add('play');
+    startAudio();
+    try { anims = PLAY(o) || []; } catch (err) {}
+    setTimeout(function () { end(false); }, LENGTH);
+  }
+  function key(e) { if (e.key === 'Tab') return; tap(); }
+  o.addEventListener('touchend', tap, { passive: false });
+  o.addEventListener('click', tap);
+  document.addEventListener('keydown', key);
+})();
+</script>
 <div class="wrap" id="app"></div>
 
 <script>
